@@ -1,5 +1,3 @@
-export const DEFAULT_DAYS = 30
-
 export interface Contact {
   id: string
   name: string
@@ -8,11 +6,13 @@ export interface Contact {
   last_talked_on: string | null
   added_on: string
   paused: boolean
+  skipped_on: string | null
 }
 
 export interface Settings {
   notify_hour: number
   max_per_day: number
+  default_days: number
   last_sync_at: string | null
   sync_token_hash: string | null
 }
@@ -36,6 +36,9 @@ export function daysLeft(c: Contact, today = isoDay()): number {
 
 /** Gravedad del atraso, relativa al plazo. Mismo criterio que fcrm_claim_due_reminders. */
 export const severity = (c: Contact, today = isoDay()): number => -daysLeft(c, today) / c.interval_days
+
+/** Le toca hoy: vencido, sin pausar y sin haberlo cambiado por otro. */
+export const isDue = (c: Contact, today = isoDay()): boolean => !c.paused && c.skipped_on !== today && daysLeft(c, today) <= 0
 
 export const plural = (n: number) => (n === 1 ? '1 día' : `${n} días`)
 

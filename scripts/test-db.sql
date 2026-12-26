@@ -95,8 +95,41 @@ reset role; set role authenticated; set test.uid = '00000000-0000-0000-0000-0000
 do $$ begin
   assert (select count(*) from public.fcrm_contacts) > 0, 'FALLA: el dueño no ve sus contactos';
 end $$;
+-- plazo por defecto y "cambiar a otro", con los permisos reales del dueño
+do $$ declare n int; a uuid; b uuid; d uuid; today date := (now() at time zone 'America/Argentina/Buenos_Aires')::date;
+begin
+  update public.fcrm_contacts set interval_days = 45 where name = 'P1';
+  n := public.fcrm_set_default_days(60, false); assert n = 0;
+  assert (select interval_days from public.fcrm_contacts where name = 'P2') = 30;
+  n := public.fcrm_set_default_days(30, false);
+  n := public.fcrm_set_default_days(60, true); assert n > 1000, n::text;
+  assert (select interval_days from public.fcrm_contacts where name = 'P2') = 60;
+  assert (select interval_days from public.fcrm_contacts where name = 'P1') = 45;
+
+  update public.fcrm_contacts set last_talked_on = today where true;
+  update public.fcrm_contacts set last_talked_on = today - 200, last_notified_at = now() where name = 'P2' returning id into a;
+  update public.fcrm_contacts set last_talked_on = today - 190, last_notified_at = now() where name = 'P3';
+  update public.fcrm_contacts set last_talked_on = today - 100 where name = 'P4' returning id into b;
+  d := public.fcrm_swap(a); assert d = b, 'tenía que tocar P4 y no P3, ya avisado hoy';
+  assert (select skipped_on from public.fcrm_contacts where id = a) = today;
+  assert public.fcrm_swap(b) is null;
+  assert (select skipped_on from public.fcrm_contacts where id = b) is null, 'sin reemplazo no se saltea';
+end $$;
+reset role;
+do $$ declare names text[]; t text; begin
+  update public.fcrm_settings set last_reminded_on = null where true;
+  select array_agg(name order by name) into names from public.fcrm_claim_due_reminders();
+  assert names = '{P3,P4}', names::text;
+  t := public.fcrm_rotate_sync_token();
+  perform public.fcrm_sync_part(t, 'z', '@@C@@Con defecto@@P@@+54 9 341 444-4444');
+  perform public.fcrm_sync_finish(t, 'z');
+  assert (select interval_days from public.fcrm_contacts where name = 'Con defecto') = 60;
+end $$;
+set role authenticated;
 set test.uid = '00000000-0000-0000-0000-000000000002';
 do $$ begin
+  begin perform public.fcrm_set_default_days(5, true); raise exception 'FALLA: usuario no habilitado cambió el plazo';
+  exception when others then if sqlerrm <> 'unauthorized' then raise; end if; end;
   assert (select count(*) from public.fcrm_contacts) = 0, 'FALLA: otro usuario ve contactos';
   begin insert into public.fcrm_contacts (name) values ('x'); raise exception 'FALLA: usuario no habilitado pudo escribir';
   exception when insufficient_privilege then null; end;

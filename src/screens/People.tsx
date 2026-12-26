@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import ContactSheet from '../components/ContactSheet'
 import { useToast } from '../components/Toast'
-import { useContacts, useUpdateContact } from '../data'
-import { agoText, daysLeft, fold, initials, isoDay, leftText, severity, type Contact } from '../lib/logic'
+import { useContacts, useSwapContact, useUpdateContact } from '../data'
+import { agoText, daysLeft, fold, initials, isDue, isoDay, leftText, severity, type Contact } from '../lib/logic'
 import { errorText } from '../lib/supabase'
 
 /** "Para hablar" (solo los vencidos) o, con `all`, todos los contactos con buscador. */
@@ -13,12 +13,13 @@ export default function People({ all = false }: { all?: boolean }) {
   const { id } = useParams()
   const navigate = useNavigate()
   const update = useUpdateContact()
+  const swap = useSwapContact()
   const toast = useToast()
 
   const list = useMemo(() => {
     const src = data ?? []
     if (all) return src.filter((c) => fold(c.name).includes(fold(q.trim())))
-    return src.filter((c) => !c.paused && daysLeft(c) <= 0).sort((a, b) => severity(b) - severity(a))
+    return src.filter((c) => isDue(c)).sort((a, b) => severity(b) - severity(a))
   }, [data, all, q])
   const next = useMemo(
     () => (data ?? []).filter((c) => !c.paused && daysLeft(c) > 0).sort((a, b) => daysLeft(a) - daysLeft(b)).slice(0, 5),
@@ -33,6 +34,16 @@ export default function People({ all = false }: { all?: boolean }) {
     update.mutate({ id: c.id, patch: { last_talked_on: isoDay() } })
     toast(`Anotado: hablaste con ${c.name}`, () => update.mutate({ id: c.id, patch: { last_talked_on: prev } }))
     if (id) navigate(all ? '/todos' : '/')
+  }
+
+  function swapFor(c: Contact) {
+    swap.mutate(c.id, {
+      onSuccess: (next) => {
+        if (!next) return toast('No queda nadie más pendiente hoy.')
+        toast(`${c.name} queda para otro día`)
+        navigate(`/c/${next}`, { replace: true })
+      },
+    })
   }
 
   const row = (c: Contact, action: boolean) => (
@@ -75,7 +86,8 @@ export default function People({ all = false }: { all?: boolean }) {
           <ul className="list">{next.map((c) => row(c, false))}</ul>
         </>
       )}
-      {open && <ContactSheet key={open.id} contact={open} onTalked={() => talked(open)} onClose={() => navigate(all ? '/todos' : '/')} />}
+      {open && <ContactSheet key={open.id} contact={open} onTalked={() => talked(open)}
+        onSwap={isDue(open) ? () => swapFor(open) : undefined} swapping={swap.isPending} onClose={() => navigate(all ? '/todos' : '/')} />}
     </main>
   )
 }

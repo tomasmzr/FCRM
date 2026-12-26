@@ -4,7 +4,16 @@ import { agoText, isoDay, waNumber, type Contact } from '../lib/logic'
 
 const PRESETS = [7, 15, 30, 60, 90, 180]
 
-export default function ContactSheet({ contact: c, onTalked, onClose }: { contact: Contact; onTalked: () => void; onClose: () => void }) {
+interface Props {
+  contact: Contact
+  onTalked: () => void
+  /** solo si hoy le toca */
+  onSwap?: () => void
+  swapping: boolean
+  onClose: () => void
+}
+
+export default function ContactSheet({ contact: c, onTalked, onSwap, swapping, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const update = useUpdateContact()
   const [days, setDays] = useState(String(c.interval_days))
@@ -46,6 +55,8 @@ export default function ContactSheet({ contact: c, onTalked, onClose }: { contac
             Abrir WhatsApp{chats.length > 1 ? ` (${p})` : ''}
           </a>
         ))}
+
+        {onSwap && <button className="btn" disabled={swapping} onClick={onSwap}>Cambiar a otro</button>}
 
         <fieldset>
           <legend>Avisarme si pasan</legend>

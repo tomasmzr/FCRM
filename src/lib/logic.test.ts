@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { agoText, daysLeft, fold, initials, leftText, severity, waNumber, type Contact } from './logic'
+import { agoText, daysLeft, fold, initials, isDue, leftText, severity, waNumber, type Contact } from './logic'
 
 const c = (o: Partial<Contact>): Contact => ({
-  id: '1', name: 'Ana', phones: [], interval_days: 30, last_talked_on: null, added_on: '2026-12-01', paused: false, ...o,
+  id: '1', name: 'Ana', phones: [], interval_days: 30, last_talked_on: null, added_on: '2026-12-01', paused: false, skipped_on: null, ...o,
 })
 
 describe('plazos', () => {
@@ -16,6 +16,14 @@ describe('plazos', () => {
     expect(leftText(x, '2027-01-03')).toBe('hace 2 días')
     expect(leftText(x, '2026-12-31')).toBe('en 1 día')
   })
+})
+
+it('a quién le toca hoy', () => {
+  const due = { interval_days: 7, last_talked_on: '2026-12-22' }
+  expect(isDue(c(due), '2026-12-31')).toBe(true)
+  expect(isDue(c({ ...due, paused: true }), '2026-12-31')).toBe(false)
+  expect(isDue(c({ ...due, skipped_on: '2026-12-31' }), '2026-12-31')).toBe(false)
+  expect(isDue(c({ ...due, skipped_on: '2026-12-30' }), '2026-12-31')).toBe(true)
 })
 
 it('2 días sobre 7 es más grave que 30 sobre 365', () => {

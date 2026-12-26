@@ -13,7 +13,7 @@ export function useContacts() {
       for (let from = 0; ; from += PAGE) {
         const { data, error } = await supabase
           .from('fcrm_contacts')
-          .select('id, name, phones, interval_days, last_talked_on, added_on, paused')
+          .select('id, name, phones, interval_days, last_talked_on, added_on, paused, skipped_on')
           .eq('in_phone', true)
           .order('name').order('id')
           .range(from, from + PAGE - 1)
@@ -56,7 +56,7 @@ export function useSettings() {
     queryKey: ['settings'],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('fcrm_settings').select('notify_hour, max_per_day, last_sync_at, sync_token_hash').maybeSingle()
+        .from('fcrm_settings').select('notify_hour, max_per_day, default_days, last_sync_at, sync_token_hash').maybeSingle()
       if (error) throw error
       return data as Settings | null
     },
@@ -73,5 +73,35 @@ export function useUpdateSettings(userId: string) {
     },
     onError: (e) => toast(`No se guardó. ${errorText(e)}`),
     onSettled: () => qc.invalidateQueries({ queryKey: ['settings'] }),
+  })
+}
+
+/** Devuelve el id de la siguiente persona, o null si no queda nadie pendiente. */
+export function useSwapContact() {
+  const qc = useQueryClient()
+  const toast = useToast()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { data, error } = await supabase.rpc('fcrm_swap', { p_contact: id })
+      if (error) throw error
+      return data as string | null
+    },
+    onError: (e) => toast(`No se pudo cambiar. ${errorText(e)}`),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['contacts'] }),
+  })
+}
+
+export function useSetDefaultDays() {
+  const qc = useQueryClient()
+  const toast = useToast()
+  return useMutation({
+    mutationFn: async (v: { days: number; apply: boolean }) => {
+      const { data, error } = await supabase.rpc('fcrm_set_default_days', { p_days: v.days, p_apply: v.apply })
+      if (error) throw error
+      return data as number
+    },
+    onSuccess: (n, v) => toast(v.apply ? `Listo: ${n} contactos pasaron a ${v.days} días` : `Los nuevos van a entrar con ${v.days} días`),
+    onError: (e) => toast(`No se guardó. ${errorText(e)}`),
+    onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: ['settings'] }), qc.invalidateQueries({ queryKey: ['contacts'] })]),
   })
 }

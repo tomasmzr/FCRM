@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useToast } from '../components/Toast'
-import { useUpdateSettings } from '../data'
+import { useContacts, useSetDefaultDays, useUpdateSettings } from '../data'
 import type { Settings } from '../lib/logic'
 import { currentSubscription, disablePush, enablePush, isStandalone, pushSupported } from '../lib/push'
 import { errorText, supabase } from '../lib/supabase'
@@ -77,6 +77,9 @@ export default function SettingsScreen({ userId, settings: s }: { userId: string
         </label>
       </section>
 
+      <h2>Plazo por defecto</h2>
+      <DefaultDays key={s.default_days} current={s.default_days} />
+
       <h2>Contactos del iPhone</h2>
       <section className="card">
         <p>
@@ -109,5 +112,33 @@ export default function SettingsScreen({ userId, settings: s }: { userId: string
 
       <button className="btn" onClick={() => supabase.auth.signOut({ scope: 'local' })}>Salir</button>
     </main>
+  )
+}
+
+function DefaultDays({ current }: { current: number }) {
+  const { data } = useContacts()
+  const save = useSetDefaultDays()
+  const [value, setValue] = useState(String(current))
+  const days = Number(value)
+  const valid = Number.isInteger(days) && days >= 1 && days <= 3650
+  const same = (data ?? []).filter((c) => c.interval_days === current).length
+
+  return (
+    <section className="card">
+      <label className="line">Días sin hablar
+        <input className="input num" type="number" inputMode="numeric" min={1} max={3650} value={value} onChange={(e) => setValue(e.target.value)} />
+      </label>
+      {!valid && <p className="error">Poné un número entre 1 y 3650.</p>}
+      {valid && days !== current && (
+        <>
+          {same > 0 && (
+            <button className="btn primary" disabled={save.isPending} onClick={() => save.mutate({ days, apply: true })}>
+              Cambiar también los {same} que tienen {current}
+            </button>
+          )}
+          <button className="btn" disabled={save.isPending} onClick={() => save.mutate({ days, apply: false })}>Solo para los nuevos</button>
+        </>
+      )}
+    </section>
   )
 }

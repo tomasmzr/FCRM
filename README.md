@@ -1,7 +1,7 @@
 # FCRM
 
 App web instalable, de uso personal: avisa cuando pasa demasiado tiempo sin hablar con un contacto.
-El plazo es de 30 días por defecto y se cambia por contacto. El registro es manual ("Ya hablamos"):
+El plazo por defecto (30 días) se cambia en Ajustes, y también por contacto. El registro es manual ("Ya hablamos"):
 iOS no permite leer la actividad de WhatsApp.
 
 ## Cómo funciona
@@ -11,7 +11,7 @@ iOS no permite leer la actividad de WhatsApp.
   Solo entran las cuentas con fila en `fcrm_settings`, que se carga a mano.
 - **Contactos**: Safari no da acceso a ellos. Un atajo del iPhone (`scripts/build-shortcut.py`) manda los
   contactos de a uno (`fcrm_sync_part`) y al final los aplica (`fcrm_sync_finish`), y las automatizaciones de Atajos lo ejecutan solo. Los nuevos entran
-  con 30 días, los renombrados conservan su plazo y los borrados se ocultan sin perder el historial.
+  con el plazo por defecto, los renombrados conservan su plazo y los borrados se ocultan sin perder el historial.
 - **Avisos**: `pg_cron` llama cada hora a la función `fcrm-remind`. La base elige a quién avisar una vez por día,
   por gravedad (días de atraso / plazo), hasta el máximo configurado.
 
