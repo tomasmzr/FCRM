@@ -13,7 +13,7 @@ export function useContacts() {
       for (let from = 0; ; from += PAGE) {
         const { data, error } = await supabase
           .from('fcrm_contacts')
-          .select('id, name, phones, interval_days, last_talked_on, added_on, paused, skipped_on')
+          .select('id, name, phones, interval_days, last_talked_on, added_on, paused, skipped_on, birthday')
           .eq('in_phone', true)
           .order('name').order('id')
           .range(from, from + PAGE - 1)

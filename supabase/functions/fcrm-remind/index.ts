@@ -15,7 +15,7 @@ const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
 
 interface Payload { title: string; body: string; url: string; tag: string }
-interface Due { user_id: string; contact_id: string; name: string; days: number; talked: boolean }
+interface Due { user_id: string; contact_id: string; name: string; days: number; talked: boolean; birthday: boolean }
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
 webpush.setVapidDetails(
@@ -38,8 +38,8 @@ Deno.serve(async (req) => {
     for (const d of data as Due[]) {
       const dias = d.days === 1 ? '1 día' : `${d.days} días`
       sent += await send(d.user_id, {
-        title: `Hablale a ${d.name}`,
-        body: d.talked ? `Hace ${dias} que no hablan.` : `Pasaron ${dias} y todavía no registraste una charla.`,
+        title: d.birthday ? `Hoy cumple años ${d.name}` : `Hablale a ${d.name}`,
+        body: d.birthday ? 'Buen día para saludar.' : d.talked ? `Hace ${dias} que no hablan.` : `Pasaron ${dias} y todavía no registraste una charla.`,
         url: `#/c/${d.contact_id}`,
         tag: d.contact_id,
       })

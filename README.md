@@ -14,6 +14,7 @@ iOS no permite leer la actividad de WhatsApp.
   con el plazo por defecto, los renombrados conservan su plazo y los borrados se ocultan sin perder el historial.
 - **Avisos**: `pg_cron` llama cada hora a la función `fcrm-remind`. La base elige a quién avisar una vez por día,
   por gravedad (días de atraso / plazo), hasta el máximo configurado.
+  Los cumpleaños avisan aparte, sin contar para ese máximo.
 
 ## Desarrollo
 

@@ -125,6 +125,41 @@ do $$ declare names text[]; t text; begin
   perform public.fcrm_sync_finish(t, 'z');
   assert (select interval_days from public.fcrm_contacts where name = 'Con defecto') = 60;
 end $$;
+-- cumpleaños
+do $$ declare t text; j json; n int; names text[]; w uuid; today date := (now() at time zone 'America/Argentina/Buenos_Aires')::date;
+  hoy text := to_char(today, 'YYYY-MM-DD');
+begin
+  assert public.fcrm_parse_birthday('1990-03-05') = '03-05' and public.fcrm_parse_birthday('1604-02-29T00:00:00-03:00') = '02-29';
+  assert public.fcrm_parse_birthday('5 mar 1990, 00:00') = '03-05' and public.fcrm_parse_birthday('5 de marzo de 1990') = '03-05';
+  assert public.fcrm_parse_birthday('Mar 5, 1990 at 12:00 AM') = '03-05' and public.fcrm_parse_birthday('12 sept 1980') = '09-12';
+  assert public.fcrm_parse_birthday('05/03/1990') is null and public.fcrm_parse_birthday('') is null and public.fcrm_parse_birthday('1990-02-31') is null;
+  assert public.fcrm_is_birthday('02-29', '2027-02-28') and not public.fcrm_is_birthday('02-29', '2028-02-28') and public.fcrm_is_birthday('02-29', '2028-02-29');
+  assert not public.fcrm_is_birthday(null, today);
+
+  delete from public.fcrm_contacts where true;
+  t := public.fcrm_rotate_sync_token();
+  j := public.fcrm_sync_contacts(t, '@@C@@Cumple@@P@@+54 11 1@@B@@' || hoy || '@@C@@Pausado@@P@@+54 11 2@@B@@' || hoy
+    || '@@C@@Vence A@@P@@+54 11 3@@B@@@@C@@Vence B@@P@@+54 11 4@@B@@05/03/1990');
+  assert (j->>'cumples')::int = 2 and (j->>'cumples_sin_leer')::int = 1 and (j->>'nuevos')::int = 4, j::text;
+  assert (select phones from public.fcrm_contacts where name = 'Cumple') = '{+54 11 1}';
+  -- el atajo viejo (sin fecha) no borra las cargadas; vacía sí
+  perform public.fcrm_sync_contacts(t, '@@C@@Cumple@@P@@+54 11 1@@C@@Pausado@@P@@+54 11 2@@C@@Vence A@@P@@+54 11 3@@C@@Vence B@@P@@+54 11 4');
+  assert (select count(birthday) from public.fcrm_contacts) = 2;
+
+  update public.fcrm_contacts set paused = true where name = 'Pausado';
+  update public.fcrm_contacts set last_talked_on = today - 300 where name in ('Cumple', 'Vence A');
+  update public.fcrm_contacts set last_talked_on = today - 200 where name = 'Vence B';
+  update public.fcrm_settings set last_reminded_on = null, max_per_day = 1 where true;
+  select array_agg(name || ':' || birthday order by name) into names from public.fcrm_claim_due_reminders();
+  assert names = '{Cumple:true,Pausado:true,"Vence A:false"}', names::text;  -- 2 cumpleaños + 1 del límite
+  select count(*) into n from public.fcrm_claim_due_reminders(); assert n = 0;
+  select id into w from public.fcrm_contacts where name = 'Vence A';
+  assert public.fcrm_swap(w) = (select id from public.fcrm_contacts where name = 'Vence B');
+  -- ya hablaron hoy: no se avisa
+  update public.fcrm_contacts set last_talked_on = today where name = 'Cumple';
+  update public.fcrm_settings set last_reminded_on = null where true;
+  assert not exists (select 1 from public.fcrm_claim_due_reminders() where name = 'Cumple');
+end $$;
 set role authenticated;
 set test.uid = '00000000-0000-0000-0000-000000000002';
 do $$ begin

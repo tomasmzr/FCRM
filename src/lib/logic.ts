@@ -7,6 +7,8 @@ export interface Contact {
   added_on: string
   paused: boolean
   skipped_on: string | null
+  /** MM-DD */
+  birthday: string | null
 }
 
 export interface Settings {
@@ -37,8 +39,18 @@ export function daysLeft(c: Contact, today = isoDay()): number {
 /** Gravedad del atraso, relativa al plazo. Mismo criterio que fcrm_claim_due_reminders. */
 export const severity = (c: Contact, today = isoDay()): number => -daysLeft(c, today) / c.interval_days
 
-/** Le toca hoy: vencido, sin pausar y sin haberlo cambiado por otro. */
-export const isDue = (c: Contact, today = isoDay()): boolean => !c.paused && c.skipped_on !== today && daysLeft(c, today) <= 0
+/** Los del 29/2 se festejan el 28 en años no bisiestos. Mismo criterio que fcrm_is_birthday. */
+export function isBirthday(c: Contact, today = isoDay()): boolean {
+  if (!c.birthday) return false
+  const leap = new Date(Number(today.slice(0, 4)), 1, 29).getMonth() === 1
+  return c.birthday === today.slice(5) || (c.birthday === '02-29' && !leap && today.endsWith('-02-28'))
+}
+
+export const birthdayText = (md: string): string =>
+  new Date(2000, Number(md.slice(0, 2)) - 1, Number(md.slice(3))).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' })
+
+/** Le toca hoy: vencido, sin pausar y sin haberlo cambiado por otro. Los cumpleaños van aparte. */
+export const isDue = (c: Contact, today = isoDay()): boolean => !c.paused && c.skipped_on !== today && !isBirthday(c, today) && daysLeft(c, today) <= 0
 
 export const plural = (n: number) => (n === 1 ? '1 día' : `${n} días`)
 

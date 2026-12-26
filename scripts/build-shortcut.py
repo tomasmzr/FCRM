@@ -11,6 +11,10 @@ OBJ = '\ufffc'
 def ref(uid, name): return {'Type': 'ActionOutput', 'OutputUUID': uid, 'OutputName': name}
 def prop(name): return {'Type': 'Variable', 'VariableName': 'Repeat Item',
     'Aggrandizements': [{'Type': 'WFPropertyVariableAggrandizement', 'PropertyName': name}]}
+def date_prop(name):
+    p = prop(name)
+    p['Aggrandizements'].append({'Type': 'WFDateFormatVariableAggrandizement', 'WFDateFormatStyle': 'Custom', 'WFDateFormat': 'yyyy-MM-dd'})
+    return p
 def text(*parts):
     s, att = '', {}
     for p in parts:
@@ -43,7 +47,7 @@ wf = {
         # Un envío por contacto: con la lista entera iOS falla al pedir permiso (visto en 27.2.1).
         # El último envío no puede usar nada derivado de la lista, ni siquiera la cantidad.
         action('repeat.each', GroupingIdentifier=group, WFControlFlowMode=0, WFInput=attach(ref(people, 'Contacts'))),
-        action('gettext', UUID=item, WFTextActionText=text('@@C@@', prop('Name'), '@@P@@', prop('Phone Numbers'))),
+        action('gettext', UUID=item, WFTextActionText=text('@@C@@', prop('Name'), '@@P@@', prop('Phone Numbers'), '@@B@@', date_prop('Birthday'))),
         post('fcrm_sync_part', **common, p_contacts=text(ref(item, 'Text'))),
         action('repeat.each', GroupingIdentifier=group, WFControlFlowMode=2, UUID=uid()),
         post('fcrm_sync_finish', **common),

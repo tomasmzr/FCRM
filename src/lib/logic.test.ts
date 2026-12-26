@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { agoText, daysLeft, fold, initials, isDue, leftText, severity, waNumber, type Contact } from './logic'
+import { agoText, birthdayText, daysLeft, fold, initials, isBirthday, isDue, leftText, severity, waNumber, type Contact } from './logic'
 
 const c = (o: Partial<Contact>): Contact => ({
-  id: '1', name: 'Ana', phones: [], interval_days: 30, last_talked_on: null, added_on: '2026-12-01', paused: false, skipped_on: null, ...o,
+  id: '1', name: 'Ana', phones: [], interval_days: 30, last_talked_on: null, added_on: '2026-12-01', paused: false, skipped_on: null, birthday: null, ...o,
 })
 
 describe('plazos', () => {
@@ -53,4 +53,14 @@ it('búsqueda e iniciales', () => {
   expect(fold('José Ñandú')).toBe('jose nandu')
   expect(initials('Ana María Paz')).toBe('AP')
   expect(initials('🎸')).toBe('?')
+})
+
+it('cumpleaños', () => {
+  const x = c({ birthday: '03-05', last_talked_on: '2026-01-01' })
+  expect(isBirthday(x, '2027-03-05')).toBe(true)
+  expect(isDue(x, '2027-03-05')).toBe(false)
+  expect(isDue(x, '2027-03-06')).toBe(true)
+  expect(isBirthday(c({ birthday: '02-29' }), '2027-02-28')).toBe(true)
+  expect(isBirthday(c({ birthday: '02-29' }), '2028-02-28')).toBe(false)
+  expect(birthdayText('03-05')).toBe('5 de marzo')
 })

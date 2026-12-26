@@ -70,7 +70,7 @@ export default function SettingsScreen({ userId, settings: s }: { userId: string
             {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
           </select>
         </label>
-        <label className="line">Personas por día, como máximo
+        <label className="line">Personas por día, sin contar cumpleaños
           <select className="input auto" value={s.max_per_day} onChange={(e) => update.mutate({ max_per_day: Number(e.target.value) })}>
             {[1, 2, 3, 5, 10, 20].map((n) => <option key={n}>{n}</option>)}
           </select>

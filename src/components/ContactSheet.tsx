@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useUpdateContact } from '../data'
-import { agoText, isoDay, waNumber, type Contact } from '../lib/logic'
+import { agoText, birthdayText, isBirthday, isoDay, waNumber, type Contact } from '../lib/logic'
 
 const PRESETS = [7, 15, 30, 60, 90, 180]
 
@@ -45,6 +45,7 @@ export default function ContactSheet({ contact: c, onTalked, onSwap, swapping, o
           <div>
             <h2 id="sheet-name">{c.name}</h2>
             <small>{agoText(c)}</small>
+            {c.birthday && <small className="block">{isBirthday(c) ? 'Cumple años hoy' : `Cumple el ${birthdayText(c.birthday)}`}</small>}
           </div>
           <button className="btn small" onClick={onClose}>Cerrar</button>
         </header>
@@ -77,7 +78,7 @@ export default function ContactSheet({ contact: c, onTalked, onSwap, swapping, o
           <input className="input date" type="date" max={isoDay()} value={c.last_talked_on ?? ''}
             onChange={(e) => { if (!e.target.value || e.target.value <= isoDay()) save({ last_talked_on: e.target.value || null }) }} />
         </label>
-        <label className="line">Pausar avisos
+        <label className="line">Pausar recordatorios (salvo cumpleaños)
           <input type="checkbox" checked={c.paused} onChange={(e) => save({ paused: e.target.checked })} />
         </label>
       </div>

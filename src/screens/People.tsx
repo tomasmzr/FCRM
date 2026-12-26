@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import ContactSheet from '../components/ContactSheet'
 import { useToast } from '../components/Toast'
 import { useContacts, useSwapContact, useUpdateContact } from '../data'
-import { agoText, daysLeft, fold, initials, isDue, isoDay, leftText, severity, type Contact } from '../lib/logic'
+import { agoText, daysLeft, fold, initials, isBirthday, isDue, isoDay, leftText, severity, type Contact } from '../lib/logic'
 import { errorText } from '../lib/supabase'
 
 /** "Para hablar" (solo los vencidos) o, con `all`, todos los contactos con buscador. */
@@ -22,9 +22,11 @@ export default function People({ all = false }: { all?: boolean }) {
     return src.filter((c) => isDue(c)).sort((a, b) => severity(b) - severity(a))
   }, [data, all, q])
   const next = useMemo(
-    () => (data ?? []).filter((c) => !c.paused && daysLeft(c) > 0).sort((a, b) => daysLeft(a) - daysLeft(b)).slice(0, 5),
+    () => (data ?? []).filter((c) => !c.paused && !isBirthday(c) && daysLeft(c) > 0).sort((a, b) => daysLeft(a) - daysLeft(b)).slice(0, 5),
     [data],
   )
+
+  const birthdays = useMemo(() => (all ? [] : (data ?? []).filter((c) => isBirthday(c))), [data, all])
 
   const base = all ? '/todos' : '/c'
   const open = data?.find((c) => c.id === id)
@@ -75,6 +77,13 @@ export default function People({ all = false }: { all?: boolean }) {
           <p>Todavía no hay contactos. Llegan solos cuando configures el atajo del iPhone.</p>
           <Link className="btn primary" to="/ajustes">Configurar atajo</Link>
         </div>
+      )}
+      {!!birthdays.length && (
+        <>
+          <h2>Cumplen años hoy</h2>
+          <ul className="list">{birthdays.map((c) => row(c, c.last_talked_on !== isoDay()))}</ul>
+          <h2>Pendientes</h2>
+        </>
       )}
       {!!data?.length && !list.length && (
         <p className="empty">{all ? 'Ningún contacto coincide.' : 'Estás al día con todos.'}</p>
