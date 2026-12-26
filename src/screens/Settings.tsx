@@ -97,7 +97,11 @@ export default function SettingsScreen({ userId, settings: s }: { userId: string
             Instalá el atajo y pegá la clave cuando la pida.
             <div><a className="btn small" href="FCRM.shortcut" target="_blank" rel="noreferrer">Instalar atajo</a></div>
           </li>
-          <li>Ejecutalo una vez y elegí “Permitir siempre” en cada permiso. Con muchos contactos puede tardar más de un minuto.</li>
+          <li>En Configuración, Apps, Atajos, Avanzado, activá el permiso para compartir grandes cantidades de datos.</li>
+          <li>
+            Abrí el atajo con los tres puntos. En “Buscar contactos” activá Limitar con 1, ejecutalo y elegí “Permitir siempre”.
+            Repetí con 50, 100 y 200, y después sin límite: si pide el permiso con toda la lista de entrada, iOS falla.
+          </li>
           <li>En Atajos, en Automatización, creá una para la app Contactos con “Se cierra” y “Ejecutar inmediatamente”, que ejecute el atajo FCRM.</li>
           <li>Creá otra con “Hora del día”, una vez por día.</li>
         </ol>
