@@ -1,0 +1,37 @@
+# FCRM
+
+App web instalable, de uso personal: avisa cuando pasa demasiado tiempo sin hablar con un contacto.
+El plazo es de 30 días por defecto y se cambia por contacto. El registro es manual ("Ya hablamos"):
+iOS no permite leer la actividad de WhatsApp.
+
+## Cómo funciona
+
+- **App**: React + Vite, publicada en GitHub Pages (`.github/workflows/deploy.yml`).
+- **Datos**: Supabase, compartiendo proyecto con otra app. Todo lleva prefijo `fcrm_`.
+  Solo entran las cuentas con fila en `fcrm_settings`, que se carga a mano.
+- **Contactos**: Safari no da acceso a ellos. Un atajo del iPhone (`scripts/build-shortcut.py`) manda la
+  lista completa a `fcrm_sync_contacts`, y las automatizaciones de Atajos lo ejecutan solo. Los nuevos entran
+  con 30 días, los renombrados conservan su plazo y los borrados se ocultan sin perder el historial.
+- **Avisos**: `pg_cron` llama cada hora a la función `fcrm-remind`. La base elige a quién avisar una vez por día,
+  rotando entre los vencidos hasta el máximo configurado.
+
+## Desarrollo
+
+```
+npm install
+npm run dev
+npm test          # lógica de plazos y teléfonos
+npm run test:db   # migración, sincronización, avisos y permisos en un Postgres temporal
+```
+
+## Publicar
+
+1. Aplicar los dos archivos de `supabase/migrations/`. No usar `supabase db push`: el historial de
+   migraciones del proyecto es de la otra app.
+2. Cargar en Vault `fcrm_functions_url` (`https://REF.supabase.co/functions/v1`) y `fcrm_cron_secret`.
+3. Cargar los secretos de la función: `FCRM_VAPID_PUBLIC_KEY`, `FCRM_VAPID_PRIVATE_KEY`, `FCRM_VAPID_SUBJECT`
+   y `FCRM_CRON_SECRET`.
+4. `supabase functions deploy fcrm-remind --use-api --no-verify-jwt --project-ref REF`
+5. Habilitar la cuenta: `insert into fcrm_settings (user_id) select id from auth.users where email = '...'`
+6. Generar el atajo: `scripts/build-shortcut.py URL ANON_KEY`
+7. Cargar los secretos `VITE_*` en el repo de GitHub, activar Pages y hacer push a `main`.

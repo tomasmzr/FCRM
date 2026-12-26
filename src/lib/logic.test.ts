@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest'
+import { agoText, daysLeft, fold, initials, leftText, waNumber, type Contact } from './logic'
+
+const c = (o: Partial<Contact>): Contact => ({
+  id: '1', name: 'Ana', phones: [], interval_days: 30, last_talked_on: null, added_on: '2026-12-01', paused: false, ...o,
+})
+
+describe('plazos', () => {
+  it('cuenta desde el alta si nunca hablaron', () => {
+    expect(daysLeft(c({}), '2026-12-31')).toBe(0)
+    expect(agoText(c({}), '2026-12-02')).toBe('Agregado hace 1 día')
+  })
+  it('cuenta desde la última charla y cruza de año', () => {
+    const x = c({ last_talked_on: '2026-12-25', interval_days: 7 })
+    expect(daysLeft(x, '2027-01-03')).toBe(-2)
+    expect(leftText(x, '2027-01-03')).toBe('hace 2 días')
+    expect(leftText(x, '2026-12-31')).toBe('en 1 día')
+  })
+})
+
+describe('waNumber', () => {
+  it.each([
+    ['+54 9 11 1234-5678', '5491112345678'],
+    ['+54 11 1234-5678', '5491112345678'],
+    ['011 15 1234-5678', '5491112345678'],
+    ['11 1234 5678', '5491112345678'],
+    ['15 1234 5678', '5491112345678'],
+    ['1234-5678', '5491112345678'],
+    ['0351 15 234-5678', '5493512345678'],
+    ['5491112345678', '5491112345678'],
+    ['+1 (415) 555-0100', '14155550100'],
+    ['*611', null],
+  ])('%s', (a, b) => expect(waNumber(a)).toBe(b))
+})
+
+it('búsqueda e iniciales', () => {
+  expect(fold('José Ñandú')).toBe('jose nandu')
+  expect(initials('Ana María Paz')).toBe('AP')
+  expect(initials('🎸')).toBe('?')
+})

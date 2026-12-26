@@ -1,0 +1,80 @@
+insert into auth.users (id) values ('00000000-0000-0000-0000-000000000001');
+insert into public.fcrm_settings (user_id) values ('00000000-0000-0000-0000-000000000001');
+insert into auth.users (id) values ('00000000-0000-0000-0000-000000000002');
+
+set test.uid = '00000000-0000-0000-0000-000000000001';
+do $$
+declare t text; j json; c record; n int; today date := (now() at time zone 'America/Argentina/Buenos_Aires')::date;
+begin
+  t := public.fcrm_rotate_sync_token();
+  begin
+    perform public.fcrm_sync_contacts('mala', '@@C@@X@@P@@1'); raise exception 'FALLA: aceptó una clave mala';
+  exception when others then if sqlerrm <> 'invalid_token' then raise; end if; end;
+
+  -- alta: 30 días por defecto; duplicado exacto se ignora; teléfono compartido no fusiona
+  j := public.fcrm_sync_contacts(t, E'@@C@@Ana@@P@@+54 9 11 1111-1111\n+54 9 11 9999-9999@@C@@Beto@@P@@11 2222-2222@@C@@Beto@@P@@11 2222-2222@@C@@Caro@@P@@11 2222-2222@@C@@Sin Tel@@P@@@@C@@@@P@@');
+  assert (j->>'total')::int = 4 and (j->>'nuevos')::int = 4, j::text;
+  assert (select bool_and(interval_days = 30 and added_on = today and last_talked_on is null) from public.fcrm_contacts);
+  assert (select cardinality(phones) from public.fcrm_contacts where name = 'Ana') = 2;
+
+  -- repetir no cambia nada
+  j := public.fcrm_sync_contacts(t, E'@@C@@Ana@@P@@+54 9 11 1111-1111\n+54 9 11 9999-9999@@C@@Beto@@P@@11 2222-2222@@C@@Caro@@P@@11 2222-2222@@C@@Sin Tel@@P@@');
+  assert (j->>'nuevos')::int = 0 and (j->>'quitados')::int = 0, j::text;
+
+  -- renombrar, cambiar número, agregar y borrar conservan lo configurado
+  update public.fcrm_contacts set interval_days = 7 where name = 'Ana';
+  update public.fcrm_contacts set interval_days = 90 where name = 'Sin Tel';
+  j := public.fcrm_sync_contacts(t, E'@@C@@Anita@@P@@1111111111@@C@@Beto@@P@@11 2222-2222@@C@@Sin Tel@@P@@11 5555-5555@@C@@Dani@@P@@+598 99 123 456');
+  assert (j->>'nuevos')::int = 1 and (j->>'quitados')::int = 1, j::text;
+  assert (select interval_days from public.fcrm_contacts where name = 'Anita') = 7;
+  assert (select interval_days from public.fcrm_contacts where name = 'Sin Tel') = 90;
+  assert not (select in_phone from public.fcrm_contacts where name = 'Caro');
+
+  -- lectura parcial: no da de baja; vacía: error
+  j := public.fcrm_sync_contacts(t, '@@C@@Beto@@P@@11 2222-2222');
+  assert (j->>'quitados')::int = 0, j::text;
+  begin
+    perform public.fcrm_sync_contacts(t, ''); raise exception 'FALLA: aceptó lista vacía';
+  exception when others then if sqlerrm <> 'no_contacts' then raise; end if; end;
+
+  -- avisos: sin dispositivo no consume el día
+  update public.fcrm_settings set notify_hour = 0, max_per_day = 1 where true;
+  update public.fcrm_contacts set last_talked_on = today - 7 where name = 'Anita';
+  update public.fcrm_contacts set last_talked_on = today - 29 where name = 'Beto';
+  update public.fcrm_contacts set added_on = today - 40 where name = 'Dani';
+  select count(*) into n from public.fcrm_claim_due_reminders(); assert n = 0;
+  insert into public.fcrm_push_subscriptions (endpoint, p256dh, auth) values ('x', 'x', 'x');
+  select * into c from public.fcrm_claim_due_reminders(); assert c.name = 'Dani' and c.days = 40 and not c.talked, c::text;
+  select count(*) into n from public.fcrm_claim_due_reminders(); assert n = 0;      -- una vez por día
+  update public.fcrm_settings set last_reminded_on = today - 1 where true;
+  select * into c from public.fcrm_claim_due_reminders(); assert c.name = 'Anita' and c.days = 7, c::text;  -- rota
+  update public.fcrm_settings set last_reminded_on = today - 1, max_per_day = 10 where true;
+  update public.fcrm_contacts set paused = true where name = 'Dani';
+  select count(*) into n from public.fcrm_claim_due_reminders(); assert n = 1;      -- Beto (29 de 30) y pausado no
+
+  j := public.fcrm_sync_contacts(t, (select string_agg('@@C@@P' || g || '@@P@@+54911' || (10000000 + g), '') from generate_series(1, 2000) g));
+  assert (j->>'nuevos')::int = 2000, j::text;
+end $$;
+
+-- permisos
+grant usage on schema public, auth to anon, authenticated;
+set role anon; set test.uid = '';
+do $$ declare n int; begin
+  begin select count(*) into n from public.fcrm_contacts; raise exception 'FALLA: anon puede leer contactos';
+  exception when insufficient_privilege then null; end;
+  begin perform public.fcrm_claim_due_reminders(); raise exception 'FALLA: anon puede pedir avisos';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role; set role authenticated; set test.uid = '00000000-0000-0000-0000-000000000001';
+do $$ begin
+  assert (select count(*) from public.fcrm_contacts) > 0, 'FALLA: el dueño no ve sus contactos';
+end $$;
+set test.uid = '00000000-0000-0000-0000-000000000002';
+do $$ begin
+  assert (select count(*) from public.fcrm_contacts) = 0, 'FALLA: otro usuario ve contactos';
+  begin insert into public.fcrm_contacts (name) values ('x'); raise exception 'FALLA: usuario no habilitado pudo escribir';
+  exception when insufficient_privilege then null; end;
+  begin perform public.fcrm_rotate_sync_token(); raise exception 'FALLA: usuario no habilitado obtuvo clave';
+  exception when others then if sqlerrm <> 'unauthorized' then raise; end if; end;
+end $$;
+\echo Base: todas las pruebas pasaron
