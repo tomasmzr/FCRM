@@ -25,7 +25,11 @@ def fields(items): return {'WFSerializationType': 'WFDictionaryFieldValue', 'Val
 def action(name, **p): return {'WFWorkflowActionIdentifier': 'is.workflow.actions.' + name, 'WFWorkflowActionParameters': p}
 uid = lambda: str(uuid.uuid4()).upper()
 
-key, people, group, rep, joined = (uid() for _ in range(5))
+key, people, group, run, item = (uid() for _ in range(5))
+def post(rpc, **values): return action('downloadurl', UUID=uid(), WFURL=url + '/rest/v1/rpc/' + rpc, WFHTTPMethod='POST',
+    ShowHeaders=True, WFHTTPHeaders=fields([('apikey', text(anon))]), WFHTTPBodyType='JSON', WFJSONValues=fields(values.items()))
+common = {'p_token': text(ref(key, 'Text')), 'p_run': text(ref(run, 'Random Number'))}
+
 wf = {
     'WFWorkflowClientVersion': '2605.0.5', 'WFWorkflowMinimumClientVersion': 900, 'WFWorkflowMinimumClientVersionString': '900',
     'WFWorkflowIcon': {'WFWorkflowIconStartColor': 463140863, 'WFWorkflowIconGlyphNumber': 59511},
@@ -34,14 +38,15 @@ wf = {
         'DefaultValue': '', 'Text': 'Pegá la clave que creaste en FCRM, en Ajustes.'}],
     'WFWorkflowActions': [
         action('gettext', UUID=key, WFTextActionText=''),
+        action('number.random', UUID=run, WFRandomNumberMinimum='1', WFRandomNumberMaximum='999999999'),
         action('filter.contacts', UUID=people),
+        # Un envío por contacto: con la lista entera iOS falla al pedir permiso (visto en 27.2.1).
+        # El último envío no puede usar nada derivado de la lista, ni siquiera la cantidad.
         action('repeat.each', GroupingIdentifier=group, WFControlFlowMode=0, WFInput=attach(ref(people, 'Contacts'))),
-        action('gettext', UUID=uid(), WFTextActionText=text('@@C@@', prop('Name'), '@@P@@', prop('Phone Numbers'))),
-        action('repeat.each', GroupingIdentifier=group, WFControlFlowMode=2, UUID=rep),
-        action('text.combine', UUID=joined, WFTextSeparator='New Lines', text=attach(ref(rep, 'Repeat Results'))),
-        action('downloadurl', UUID=uid(), WFURL=url + '/rest/v1/rpc/fcrm_sync_contacts', WFHTTPMethod='POST', ShowHeaders=True,
-            WFHTTPHeaders=fields([('apikey', text(anon))]), WFHTTPBodyType='JSON',
-            WFJSONValues=fields([('p_token', text(ref(key, 'Text'))), ('p_contacts', text(ref(joined, 'Combined Text')))])),
+        action('gettext', UUID=item, WFTextActionText=text('@@C@@', prop('Name'), '@@P@@', prop('Phone Numbers'))),
+        post('fcrm_sync_part', **common, p_contacts=text(ref(item, 'Text'))),
+        action('repeat.each', GroupingIdentifier=group, WFControlFlowMode=2, UUID=uid()),
+        post('fcrm_sync_finish', **common),
     ],
 }
 with tempfile.TemporaryDirectory() as d:

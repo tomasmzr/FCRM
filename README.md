@@ -9,8 +9,8 @@ iOS no permite leer la actividad de WhatsApp.
 - **App**: React + Vite, publicada en GitHub Pages (`.github/workflows/deploy.yml`).
 - **Datos**: Supabase, compartiendo proyecto con otra app. Todo lleva prefijo `fcrm_`.
   Solo entran las cuentas con fila en `fcrm_settings`, que se carga a mano.
-- **Contactos**: Safari no da acceso a ellos. Un atajo del iPhone (`scripts/build-shortcut.py`) manda la
-  lista completa a `fcrm_sync_contacts`, y las automatizaciones de Atajos lo ejecutan solo. Los nuevos entran
+- **Contactos**: Safari no da acceso a ellos. Un atajo del iPhone (`scripts/build-shortcut.py`) manda los
+  contactos de a uno (`fcrm_sync_part`) y al final los aplica (`fcrm_sync_finish`), y las automatizaciones de Atajos lo ejecutan solo. Los nuevos entran
   con 30 días, los renombrados conservan su plazo y los borrados se ocultan sin perder el historial.
 - **Avisos**: `pg_cron` llama cada hora a la función `fcrm-remind`. La base elige a quién avisar una vez por día,
   por gravedad (días de atraso / plazo), hasta el máximo configurado.

@@ -66,6 +66,20 @@ begin
 
   j := public.fcrm_sync_contacts(t, (select string_agg('@@C@@P' || g || '@@P@@+54911' || (10000000 + g), '') from generate_series(1, 2000) g));
   assert (j->>'nuevos')::int = 2000, j::text;
+
+  -- de a uno: no cambia nada hasta terminar, y dos corridas a la vez no se mezclan
+  perform public.fcrm_sync_part(t, 'a', '@@C@@P' || g || '@@P@@+54911' || (10000000 + g)) from generate_series(1, 1999) g;
+  perform public.fcrm_sync_part(t, 'a', '@@C@@Nuevo@@P@@+54 9 351 555-5555');
+  perform public.fcrm_sync_part(t, 'b', '@@C@@Otra corrida@@P@@1');
+  assert not exists (select 1 from public.fcrm_contacts where name = 'Nuevo');
+  j := public.fcrm_sync_finish(t, 'a');
+  assert (j->>'total')::int = 2000 and (j->>'nuevos')::int = 1 and (j->>'quitados')::int = 1, j::text;
+  assert (select interval_days from public.fcrm_contacts where name = 'Nuevo') = 30;
+  assert (select count(*) from public.fcrm_sync_parts) = 1;
+  begin perform public.fcrm_sync_finish(t, 'a'); raise exception 'FALLA: terminó una corrida vacía';
+  exception when others then if sqlerrm <> 'no_contacts' then raise; end if; end;
+  begin perform public.fcrm_sync_part('mala', 'a', 'x'); raise exception 'FALLA: aceptó una clave mala';
+  exception when others then if sqlerrm <> 'invalid_token' then raise; end if; end;
 end $$;
 
 -- permisos

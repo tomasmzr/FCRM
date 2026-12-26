@@ -97,9 +97,9 @@ export default function SettingsScreen({ userId, settings: s }: { userId: string
             Instalá el atajo y pegá la clave cuando la pida.
             <div><a className="btn small" href="FCRM.shortcut" target="_blank" rel="noreferrer">Instalar atajo</a></div>
           </li>
-          <li>Ejecutalo una vez y elegí “Permitir siempre” en cada permiso.</li>
+          <li>Ejecutalo una vez y elegí “Permitir siempre” en cada permiso. Con muchos contactos puede tardar más de un minuto.</li>
           <li>En Atajos, en Automatización, creá una para la app Contactos con “Se cierra” y “Ejecutar inmediatamente”, que ejecute el atajo FCRM.</li>
-          <li>Repetí con la app Teléfono, y con “Hora del día” una vez por día.</li>
+          <li>Creá otra con “Hora del día”, una vez por día.</li>
         </ol>
       </section>
 
