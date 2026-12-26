@@ -3,11 +3,15 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import ContactSheet from '../components/ContactSheet'
 import { useToast } from '../components/Toast'
 import { useContacts, useSwapContact, useUpdateContact } from '../data'
-import { agoText, daysLeft, fold, initials, isBirthday, isDue, isoDay, leftText, severity, type Contact } from '../lib/logic'
+import { agoText, birthdayText, byBirthday, daysLeft, daysToBirthday, fold, initials, isBirthday, isDue, isoDay, leftText, plural, severity, type Contact } from '../lib/logic'
 import { errorText } from '../lib/supabase'
 
-/** "Para hablar" (solo los vencidos) o, con `all`, todos los contactos con buscador. */
-export default function People({ all = false }: { all?: boolean }) {
+type View = 'hoy' | 'todos' | 'cumples'
+const HOME = { hoy: '/', todos: '/todos', cumples: '/cumples' }
+const TITLE = { hoy: 'Para hablar', todos: 'Contactos', cumples: 'Cumpleaños' }
+
+/** Las tres listas de contactos: pendientes de hoy, todos (con buscador) y cumpleaños. */
+export default function People({ view }: { view: View }) {
   const { data, error, isPending, refetch } = useContacts()
   const [q, setQ] = useState('')
   const { id } = useParams()
@@ -18,24 +22,30 @@ export default function People({ all = false }: { all?: boolean }) {
 
   const list = useMemo(() => {
     const src = data ?? []
-    if (all) return src.filter((c) => fold(c.name).includes(fold(q.trim())))
+    if (view === 'cumples') return byBirthday(src)
+    if (view === 'todos') return src.filter((c) => fold(c.name).includes(fold(q.trim())))
     return src.filter((c) => isDue(c)).sort((a, b) => severity(b) - severity(a))
-  }, [data, all, q])
+  }, [data, view, q])
   const next = useMemo(
     () => (data ?? []).filter((c) => !c.paused && !isBirthday(c) && daysLeft(c) > 0).sort((a, b) => daysLeft(a) - daysLeft(b)).slice(0, 5),
     [data],
   )
 
-  const birthdays = useMemo(() => (all ? [] : (data ?? []).filter((c) => isBirthday(c))), [data, all])
+  const birthdays = useMemo(() => (view === 'hoy' ? (data ?? []).filter((c) => isBirthday(c)) : []), [data, view])
+  const nextBirthdays = useMemo(
+    () => (view === 'hoy' ? byBirthday(data ?? []).filter((c) => !isBirthday(c)).slice(0, 5) : []),
+    [data, view],
+  )
+  const noBirthday = useMemo(() => (view === 'cumples' ? (data ?? []).filter((c) => !c.birthday) : []), [data, view])
 
-  const base = all ? '/todos' : '/c'
+  const base = view === 'hoy' ? '/c' : HOME[view]
   const open = data?.find((c) => c.id === id)
 
   function talked(c: Contact) {
     const prev = c.last_talked_on
     update.mutate({ id: c.id, patch: { last_talked_on: isoDay() } })
     toast(`Anotado: hablaste con ${c.name}`, () => update.mutate({ id: c.id, patch: { last_talked_on: prev } }))
-    if (id) navigate(all ? '/todos' : '/')
+    if (id) navigate(HOME[view])
   }
 
   function swapFor(c: Contact) {
@@ -62,10 +72,26 @@ export default function People({ all = false }: { all?: boolean }) {
     </li>
   )
 
+  const birthdayRow = (c: Contact) => {
+    const n = daysToBirthday(c)
+    return (
+      <li key={c.id}>
+        <Link to={`${base}/${c.id}`}>
+          <span className="avatar" aria-hidden>{initials(c.name)}</span>
+          <span className="who">
+            <strong>{c.name}</strong>
+            {c.birthday && <small>{birthdayText(c.birthday)}</small>}
+          </span>
+          {n !== null && <span className={`when ${n === 0 ? 'today' : ''}`}>{n === 0 ? 'hoy' : `en ${plural(n)}`}</span>}
+        </Link>
+      </li>
+    )
+  }
+
   return (
     <main className="page">
-      <h1>{all ? 'Contactos' : 'Para hablar'}</h1>
-      {all && !!data?.length && (
+      <h1>{TITLE[view]}</h1>
+      {view === 'todos' && !!data?.length && (
         <input className="input" type="search" placeholder="Buscar" aria-label="Buscar contacto" value={q} onChange={(e) => setQ(e.target.value)} />
       )}
       {isPending && <div className="spinner" />}
@@ -86,17 +112,30 @@ export default function People({ all = false }: { all?: boolean }) {
         </>
       )}
       {!!data?.length && !list.length && (
-        <p className="empty">{all ? 'Ningún contacto coincide.' : 'Estás al día con todos.'}</p>
+        <p className="empty">{{ hoy: 'Estás al día con todos.', todos: 'Ningún contacto coincide.', cumples: 'Ningún contacto tiene el cumpleaños cargado.' }[view]}</p>
       )}
-      {!!list.length && <ul className="list">{list.map((c) => row(c, !all))}</ul>}
-      {!all && !!next.length && (
+      {!!list.length && <ul className="list">{list.map((c) => (view === 'cumples' ? birthdayRow(c) : row(c, view === 'hoy')))}</ul>}
+      {view === 'hoy' && !!next.length && (
         <>
           <h2>Próximos</h2>
           <ul className="list">{next.map((c) => row(c, false))}</ul>
         </>
       )}
+      {!!nextBirthdays.length && (
+        <>
+          <h2>Próximos cumpleaños</h2>
+          <ul className="list">{nextBirthdays.map(birthdayRow)}</ul>
+        </>
+      )}
+      {!!noBirthday.length && (
+        <>
+          <h2>Sin cumpleaños cargado ({noBirthday.length})</h2>
+          <p className="hint">Agregá la fecha en Contactos del iPhone y entra con la próxima sincronización.</p>
+          <ul className="list">{noBirthday.map(birthdayRow)}</ul>
+        </>
+      )}
       {open && <ContactSheet key={open.id} contact={open} onTalked={() => talked(open)}
-        onSwap={isDue(open) ? () => swapFor(open) : undefined} swapping={swap.isPending} onClose={() => navigate(all ? '/todos' : '/')} />}
+        onSwap={isDue(open) ? () => swapFor(open) : undefined} swapping={swap.isPending} onClose={() => navigate(HOME[view])} />}
     </main>
   )
 }

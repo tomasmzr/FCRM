@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agoText, birthdayText, daysLeft, fold, initials, isBirthday, isDue, leftText, severity, waNumber, type Contact } from './logic'
+import { agoText, birthdayText, byBirthday, daysLeft, daysToBirthday, fold, initials, isBirthday, isDue, leftText, severity, waNumber, type Contact } from './logic'
 
 const c = (o: Partial<Contact>): Contact => ({
   id: '1', name: 'Ana', phones: [], interval_days: 30, last_talked_on: null, added_on: '2026-12-01', paused: false, skipped_on: null, birthday: null, ...o,
@@ -63,4 +63,13 @@ it('cumpleaños', () => {
   expect(isBirthday(c({ birthday: '02-29' }), '2027-02-28')).toBe(true)
   expect(isBirthday(c({ birthday: '02-29' }), '2028-02-28')).toBe(false)
   expect(birthdayText('03-05')).toBe('5 de marzo')
+})
+
+it('próximos cumpleaños, cruzando el año', () => {
+  const at = (id: string, birthday: string | null) => c({ id, birthday })
+  const l = [at('dic', '12-25'), at('sin', null), at('ene', '01-02'), at('hoy', '12-26'), at('bis', '02-29')]
+  expect(byBirthday(l, '2026-12-26').map((x) => x.id)).toEqual(['hoy', 'ene', 'bis', 'dic'])
+  expect(daysToBirthday(l[0], '2026-12-26')).toBe(364)
+  expect(daysToBirthday(l[4], '2026-12-26')).toBe(64) // 28/2/2027
+  expect(daysToBirthday(l[4], '2027-12-26')).toBe(65) // 29/2/2028
 })

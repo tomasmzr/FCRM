@@ -39,11 +39,29 @@ export function daysLeft(c: Contact, today = isoDay()): number {
 /** Gravedad del atraso, relativa al plazo. Mismo criterio que fcrm_claim_due_reminders. */
 export const severity = (c: Contact, today = isoDay()): number => -daysLeft(c, today) / c.interval_days
 
-/** Los del 29/2 se festejan el 28 en años no bisiestos. Mismo criterio que fcrm_is_birthday. */
-export function isBirthday(c: Contact, today = isoDay()): boolean {
-  if (!c.birthday) return false
-  const leap = new Date(Number(today.slice(0, 4)), 1, 29).getMonth() === 1
-  return c.birthday === today.slice(5) || (c.birthday === '02-29' && !leap && today.endsWith('-02-28'))
+/**
+ * Días hasta el próximo cumpleaños (0 = hoy), o null si no está cargado.
+ * Los del 29/2 se festejan el 28 en años no bisiestos: mismo criterio que fcrm_is_birthday.
+ */
+export function daysToBirthday(c: Contact, today = isoDay()): number | null {
+  if (!c.birthday) return null
+  const year = Number(today.slice(0, 4))
+  const inYear = (y: number) => {
+    const leap = new Date(y, 1, 29).getMonth() === 1
+    return dayNumber(`${y}-${c.birthday === '02-29' && !leap ? '02-28' : c.birthday}`) - dayNumber(today)
+  }
+  const n = inYear(year)
+  return n >= 0 ? n : inYear(year + 1)
+}
+
+export const isBirthday = (c: Contact, today = isoDay()): boolean => daysToBirthday(c, today) === 0
+
+/** Los que tienen cumpleaños cargado, del más cercano al más lejano. */
+export function byBirthday(list: Contact[], today = isoDay()): Contact[] {
+  return list
+    .flatMap((c) => { const n = daysToBirthday(c, today); return n === null ? [] : [{ c, n }] })
+    .sort((a, b) => a.n - b.n)
+    .map((x) => x.c)
 }
 
 export const birthdayText = (md: string): string =>
