@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agoText, daysLeft, fold, initials, leftText, waNumber, type Contact } from './logic'
+import { agoText, daysLeft, fold, initials, leftText, severity, waNumber, type Contact } from './logic'
 
 const c = (o: Partial<Contact>): Contact => ({
   id: '1', name: 'Ana', phones: [], interval_days: 30, last_talked_on: null, added_on: '2026-12-01', paused: false, ...o,
@@ -16,6 +16,14 @@ describe('plazos', () => {
     expect(leftText(x, '2027-01-03')).toBe('hace 2 días')
     expect(leftText(x, '2026-12-31')).toBe('en 1 día')
   })
+})
+
+it('2 días sobre 7 es más grave que 30 sobre 365', () => {
+  const weekly = c({ interval_days: 7, last_talked_on: '2026-12-22' })
+  const yearly = c({ interval_days: 365, last_talked_on: '2025-12-01' })
+  expect(daysLeft(weekly, '2026-12-31')).toBe(-2)
+  expect(daysLeft(yearly, '2026-12-31')).toBe(-30)
+  expect(severity(weekly, '2026-12-31')).toBeGreaterThan(severity(yearly, '2026-12-31'))
 })
 
 describe('waNumber', () => {

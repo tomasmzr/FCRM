@@ -46,11 +46,23 @@ begin
   insert into public.fcrm_push_subscriptions (endpoint, p256dh, auth) values ('x', 'x', 'x');
   select * into c from public.fcrm_claim_due_reminders(); assert c.name = 'Dani' and c.days = 40 and not c.talked, c::text;
   select count(*) into n from public.fcrm_claim_due_reminders(); assert n = 0;      -- una vez por día
-  update public.fcrm_settings set last_reminded_on = today - 1 where true;
-  select * into c from public.fcrm_claim_due_reminders(); assert c.name = 'Anita' and c.days = 7, c::text;  -- rota
-  update public.fcrm_settings set last_reminded_on = today - 1, max_per_day = 10 where true;
+  -- gravedad = atraso / plazo: 2 días sobre 7 le gana a 30 sobre 365
   update public.fcrm_contacts set paused = true where name = 'Dani';
-  select count(*) into n from public.fcrm_claim_due_reminders(); assert n = 1;      -- Beto (29 de 30) y pausado no
+  update public.fcrm_contacts set interval_days = 7, last_talked_on = today - 9 where name = 'Anita';
+  update public.fcrm_contacts set interval_days = 365, last_talked_on = today - 395 where name = 'Beto';
+  for n in 1..2 loop  -- insiste con el más grave aunque ya lo haya avisado
+    update public.fcrm_settings set last_reminded_on = today - 1 where true;
+    select * into c from public.fcrm_claim_due_reminders(); assert c.name = 'Anita' and c.days = 9, c::text;
+  end loop;
+  -- misma gravedad: se turnan
+  update public.fcrm_contacts set interval_days = 14, last_talked_on = today - 18 where name = 'Beto';
+  update public.fcrm_settings set last_reminded_on = today - 1 where true;
+  update public.fcrm_contacts set last_notified_at = now() - interval '1 day' where name = 'Beto';
+  select * into c from public.fcrm_claim_due_reminders(); assert c.name = 'Beto', c::text;
+  -- ni pausados ni los que no vencieron
+  update public.fcrm_contacts set last_talked_on = today - 13 where name = 'Beto';
+  update public.fcrm_settings set last_reminded_on = today - 1, max_per_day = 10 where true;
+  select count(*) into n from public.fcrm_claim_due_reminders(); assert n = 1;
 
   j := public.fcrm_sync_contacts(t, (select string_agg('@@C@@P' || g || '@@P@@+54911' || (10000000 + g), '') from generate_series(1, 2000) g));
   assert (j->>'nuevos')::int = 2000, j::text;

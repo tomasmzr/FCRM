@@ -34,6 +34,9 @@ export function daysLeft(c: Contact, today = isoDay()): number {
   return dayNumber(c.last_talked_on ?? c.added_on) + c.interval_days - dayNumber(today)
 }
 
+/** Gravedad del atraso, relativa al plazo. Mismo criterio que fcrm_claim_due_reminders. */
+export const severity = (c: Contact, today = isoDay()): number => -daysLeft(c, today) / c.interval_days
+
 export const plural = (n: number) => (n === 1 ? '1 día' : `${n} días`)
 
 export function agoText(c: Contact, today = isoDay()): string {

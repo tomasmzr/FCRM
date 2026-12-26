@@ -8,5 +8,5 @@ initdb -D "$D/db" -U postgres -A trust -E UTF8 >/dev/null
 pg_ctl -D "$D/db" -o "-k $D -c listen_addresses=''" -l "$D/log" -w start >/dev/null
 P="psql -h $D -U postgres -v ON_ERROR_STOP=1 -q"
 $P -c "create role anon; create role authenticated; create role service_role;"
-$P -f scripts/pg-test-stub.sql -f supabase/migrations/20261225000000_init.sql
+$P -f scripts/pg-test-stub.sql -f supabase/migrations/20261225000000_init.sql -f supabase/migrations/20261226000000_priority.sql
 $P -f scripts/test-db.sql

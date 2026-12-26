@@ -13,7 +13,7 @@ iOS no permite leer la actividad de WhatsApp.
   lista completa a `fcrm_sync_contacts`, y las automatizaciones de Atajos lo ejecutan solo. Los nuevos entran
   con 30 días, los renombrados conservan su plazo y los borrados se ocultan sin perder el historial.
 - **Avisos**: `pg_cron` llama cada hora a la función `fcrm-remind`. La base elige a quién avisar una vez por día,
-  rotando entre los vencidos hasta el máximo configurado.
+  por gravedad (días de atraso / plazo), hasta el máximo configurado.
 
 ## Desarrollo
 
@@ -26,7 +26,7 @@ npm run test:db   # migración, sincronización, avisos y permisos en un Postgre
 
 ## Publicar
 
-1. Aplicar los dos archivos de `supabase/migrations/`. No usar `supabase db push`: el historial de
+1. Aplicar, en orden, los archivos de `supabase/migrations/`. No usar `supabase db push`: el historial de
    migraciones del proyecto es de la otra app.
 2. Cargar en Vault `fcrm_functions_url` (`https://REF.supabase.co/functions/v1`) y `fcrm_cron_secret`.
 3. Cargar los secretos de la función: `FCRM_VAPID_PUBLIC_KEY`, `FCRM_VAPID_PRIVATE_KEY`, `FCRM_VAPID_SUBJECT`

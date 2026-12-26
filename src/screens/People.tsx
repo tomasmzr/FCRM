@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import ContactSheet from '../components/ContactSheet'
 import { useToast } from '../components/Toast'
 import { useContacts, useUpdateContact } from '../data'
-import { agoText, daysLeft, fold, initials, isoDay, leftText, type Contact } from '../lib/logic'
+import { agoText, daysLeft, fold, initials, isoDay, leftText, severity, type Contact } from '../lib/logic'
 import { errorText } from '../lib/supabase'
 
 /** "Para hablar" (solo los vencidos) o, con `all`, todos los contactos con buscador. */
@@ -18,7 +18,7 @@ export default function People({ all = false }: { all?: boolean }) {
   const list = useMemo(() => {
     const src = data ?? []
     if (all) return src.filter((c) => fold(c.name).includes(fold(q.trim())))
-    return src.filter((c) => !c.paused && daysLeft(c) <= 0).sort((a, b) => daysLeft(a) - daysLeft(b))
+    return src.filter((c) => !c.paused && daysLeft(c) <= 0).sort((a, b) => severity(b) - severity(a))
   }, [data, all, q])
   const next = useMemo(
     () => (data ?? []).filter((c) => !c.paused && daysLeft(c) > 0).sort((a, b) => daysLeft(a) - daysLeft(b)).slice(0, 5),
