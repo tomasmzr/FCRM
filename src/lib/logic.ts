@@ -9,6 +9,7 @@ export interface Contact {
   skipped_on: string | null
   /** MM-DD */
   birthday: string | null
+  birthday_omitted: boolean
 }
 
 export interface Settings {
@@ -40,11 +41,11 @@ export function daysLeft(c: Contact, today = isoDay()): number {
 export const severity = (c: Contact, today = isoDay()): number => -daysLeft(c, today) / c.interval_days
 
 /**
- * Días hasta el próximo cumpleaños (0 = hoy), o null si no está cargado.
+ * Días hasta el próximo cumpleaños (0 = hoy), o null si no está cargado o se omitió.
  * Los del 29/2 se festejan el 28 en años no bisiestos: mismo criterio que fcrm_is_birthday.
  */
 export function daysToBirthday(c: Contact, today = isoDay()): number | null {
-  if (!c.birthday) return null
+  if (!c.birthday || c.birthday_omitted) return null
   const year = Number(today.slice(0, 4))
   const inYear = (y: number) => {
     const leap = new Date(y, 1, 29).getMonth() === 1

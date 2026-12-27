@@ -13,7 +13,7 @@ export function useContacts() {
       for (let from = 0; ; from += PAGE) {
         const { data, error } = await supabase
           .from('fcrm_contacts')
-          .select('id, name, phones, interval_days, last_talked_on, added_on, paused, skipped_on, birthday')
+          .select('id, name, phones, interval_days, last_talked_on, added_on, paused, skipped_on, birthday, birthday_omitted')
           .eq('in_phone', true)
           .order('name').order('id')
           .range(from, from + PAGE - 1)
@@ -25,7 +25,7 @@ export function useContacts() {
   })
 }
 
-type Patch = Partial<Pick<Contact, 'interval_days' | 'last_talked_on' | 'paused'>>
+type Patch = Partial<Pick<Contact, 'interval_days' | 'last_talked_on' | 'paused' | 'birthday_omitted'>>
 
 /** Guarda al instante en pantalla y vuelve atrás si el servidor lo rechaza. */
 export function useUpdateContact() {

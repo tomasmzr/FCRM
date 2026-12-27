@@ -10,10 +10,12 @@ interface Props {
   /** solo si hoy le toca */
   onSwap?: () => void
   swapping: boolean
+  /** solo desde la sección de cumpleaños */
+  onOmit?: () => void
   onClose: () => void
 }
 
-export default function ContactSheet({ contact: c, onTalked, onSwap, swapping, onClose }: Props) {
+export default function ContactSheet({ contact: c, onTalked, onSwap, swapping, onOmit, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const update = useUpdateContact()
   const [days, setDays] = useState(String(c.interval_days))
@@ -57,6 +59,7 @@ export default function ContactSheet({ contact: c, onTalked, onSwap, swapping, o
           </a>
         ))}
 
+        {onOmit && <button className="btn" onClick={onOmit}>{c.birthday_omitted ? 'Dejar de omitir su cumpleaños' : 'Omitir su cumpleaños'}</button>}
         {onSwap && <button className="btn" disabled={swapping} onClick={onSwap}>Cambiar a otro</button>}
 
         <fieldset>

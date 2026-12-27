@@ -36,7 +36,8 @@ export default function People({ view }: { view: View }) {
     () => (view === 'hoy' ? byBirthday(data ?? []).filter((c) => !isBirthday(c)).slice(0, 5) : []),
     [data, view],
   )
-  const noBirthday = useMemo(() => (view === 'cumples' ? (data ?? []).filter((c) => !c.birthday) : []), [data, view])
+  const noBirthday = useMemo(() => (view === 'cumples' ? (data ?? []).filter((c) => !c.birthday && !c.birthday_omitted) : []), [data, view])
+  const omitted = useMemo(() => (view === 'cumples' ? (data ?? []).filter((c) => c.birthday_omitted) : []), [data, view])
 
   const base = view === 'hoy' ? '/c' : HOME[view]
   const open = data?.find((c) => c.id === id)
@@ -46,6 +47,13 @@ export default function People({ view }: { view: View }) {
     update.mutate({ id: c.id, patch: { last_talked_on: isoDay() } })
     toast(`Anotado: hablaste con ${c.name}`, () => update.mutate({ id: c.id, patch: { last_talked_on: prev } }))
     if (id) navigate(HOME[view])
+  }
+
+  function toggleOmit(c: Contact) {
+    const set = (birthday_omitted: boolean) => update.mutate({ id: c.id, patch: { birthday_omitted } })
+    set(!c.birthday_omitted)
+    toast(c.birthday_omitted ? `El cumpleaños de ${c.name} ya no está omitido` : `Omitiste el cumpleaños de ${c.name}`, () => set(c.birthday_omitted))
+    navigate(HOME[view])
   }
 
   function swapFor(c: Contact) {
@@ -112,7 +120,7 @@ export default function People({ view }: { view: View }) {
         </>
       )}
       {!!data?.length && !list.length && (
-        <p className="empty">{{ hoy: 'Estás al día con todos.', todos: 'Ningún contacto coincide.', cumples: 'Ningún contacto tiene el cumpleaños cargado.' }[view]}</p>
+        <p className="empty">{{ hoy: 'Estás al día con todos.', todos: 'Ningún contacto coincide.', cumples: 'No hay cumpleaños por venir.' }[view]}</p>
       )}
       {!!list.length && <ul className="list">{list.map((c) => (view === 'cumples' ? birthdayRow(c) : row(c, view === 'hoy')))}</ul>}
       {view === 'hoy' && !!next.length && (
@@ -134,8 +142,15 @@ export default function People({ view }: { view: View }) {
           <ul className="list">{noBirthday.map(birthdayRow)}</ul>
         </>
       )}
+      {!!omitted.length && (
+        <>
+          <h2>Omitidos ({omitted.length})</h2>
+          <ul className="list">{omitted.map(birthdayRow)}</ul>
+        </>
+      )}
       {open && <ContactSheet key={open.id} contact={open} onTalked={() => talked(open)}
-        onSwap={isDue(open) ? () => swapFor(open) : undefined} swapping={swap.isPending} onClose={() => navigate(HOME[view])} />}
+        onSwap={isDue(open) ? () => swapFor(open) : undefined} swapping={swap.isPending}
+        onOmit={view === 'cumples' ? () => toggleOmit(open) : undefined} onClose={() => navigate(HOME[view])} />}
     </main>
   )
 }

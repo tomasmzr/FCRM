@@ -159,6 +159,15 @@ begin
   update public.fcrm_contacts set last_talked_on = today where name = 'Cumple';
   update public.fcrm_settings set last_reminded_on = null where true;
   assert not exists (select 1 from public.fcrm_claim_due_reminders() where name = 'Cumple');
+  -- omitidos: sin aviso de cumpleaños, pero si están vencidos avisan como cualquiera
+  update public.fcrm_contacts set birthday_omitted = true, last_talked_on = today - 300, skipped_on = null where birthday is not null;
+  update public.fcrm_contacts set last_talked_on = today where birthday is null;
+  update public.fcrm_settings set last_reminded_on = null, max_per_day = 10 where true;
+  select array_agg(name || ':' || birthday order by name) into names from public.fcrm_claim_due_reminders();
+  assert names = '{Cumple:false}', names::text;  -- Pausado sigue pausado
+  -- la sincronización no los vuelve a incluir
+  perform public.fcrm_sync_contacts(t, '@@C@@Cumple@@P@@+54 11 1@@B@@' || hoy);
+  assert (select birthday_omitted from public.fcrm_contacts where name = 'Cumple');
 end $$;
 set role authenticated;
 set test.uid = '00000000-0000-0000-0000-000000000002';
