@@ -3,8 +3,17 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import ContactSheet from '../components/ContactSheet'
 import { useToast } from '../components/Toast'
 import { useContacts, useSwapContact, useUpdateContact } from '../data'
-import { agoText, birthdayText, byBirthday, daysLeft, daysToBirthday, fold, initials, isBirthday, isDue, isoDay, leftText, plural, severity, type Contact } from '../lib/logic'
+import { agoText, birthdayText, byBirthday, daysLeft, daysToBirthday, fold, initials, isBirthday, isDue, isoDay, leftText, plural, severity, sortContacts, type Contact, type Order } from '../lib/logic'
 import { errorText } from '../lib/supabase'
+
+const ORDER_KEY = 'fcrm.orden'
+function storedOrder(): Order {
+  try {
+    return localStorage.getItem(ORDER_KEY) === 'tiempo' ? 'tiempo' : 'nombre'
+  } catch {
+    return 'nombre'
+  }
+}
 
 type View = 'hoy' | 'todos' | 'cumples'
 const HOME = { hoy: '/', todos: '/todos', cumples: '/cumples' }
@@ -14,6 +23,7 @@ const TITLE = { hoy: 'Para hablar', todos: 'Contactos', cumples: 'Cumpleaños' }
 export default function People({ view }: { view: View }) {
   const { data, error, isPending, refetch } = useContacts()
   const [q, setQ] = useState('')
+  const [order, setOrder] = useState(storedOrder)
   const { id } = useParams()
   const navigate = useNavigate()
   const update = useUpdateContact()
@@ -23,9 +33,9 @@ export default function People({ view }: { view: View }) {
   const list = useMemo(() => {
     const src = data ?? []
     if (view === 'cumples') return byBirthday(src)
-    if (view === 'todos') return src.filter((c) => fold(c.name).includes(fold(q.trim())))
+    if (view === 'todos') return sortContacts(src.filter((c) => fold(c.name).includes(fold(q.trim()))), order)
     return src.filter((c) => isDue(c)).sort((a, b) => severity(b) - severity(a))
-  }, [data, view, q])
+  }, [data, view, q, order])
   const next = useMemo(
     () => (data ?? []).filter((c) => !c.paused && !isBirthday(c) && daysLeft(c) > 0).sort((a, b) => daysLeft(a) - daysLeft(b)).slice(0, 5),
     [data],
@@ -47,6 +57,15 @@ export default function People({ view }: { view: View }) {
     update.mutate({ id: c.id, patch: { last_talked_on: isoDay() } })
     toast(`Anotado: hablaste con ${c.name}`, () => update.mutate({ id: c.id, patch: { last_talked_on: prev } }))
     if (id) navigate(HOME[view])
+  }
+
+  function changeOrder(o: Order) {
+    setOrder(o)
+    try {
+      localStorage.setItem(ORDER_KEY, o)
+    } catch {
+      /* sin almacenamiento: vale hasta cerrar la app */
+    }
   }
 
   function toggleOmit(c: Contact) {
@@ -101,6 +120,12 @@ export default function People({ view }: { view: View }) {
       <h1>{TITLE[view]}</h1>
       {view === 'todos' && !!data?.length && (
         <input className="input" type="search" placeholder="Buscar" aria-label="Buscar contacto" value={q} onChange={(e) => setQ(e.target.value)} />
+      )}
+      {view === 'todos' && !!data?.length && (
+        <div className="sort" role="group" aria-label="Ordenar por">
+          <button className="chip" aria-pressed={order === 'nombre'} onClick={() => changeOrder('nombre')}>Nombre</button>
+          <button className="chip" aria-pressed={order === 'tiempo'} onClick={() => changeOrder('tiempo')}>Tiempo restante</button>
+        </div>
       )}
       {isPending && <div className="spinner" />}
       {error && !data && (

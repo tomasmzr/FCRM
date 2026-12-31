@@ -86,6 +86,16 @@ export function leftText(c: Contact, today = isoDay()): string {
   return n === 0 ? 'hoy' : `hace ${plural(-n)}`
 }
 
+export type Order = 'nombre' | 'tiempo'
+const collator = new Intl.Collator('es', { sensitivity: 'base', numeric: true })
+
+/** Por nombre, o por días restantes (primero los más vencidos; los pausados, al final). */
+export function sortContacts(list: Contact[], order: Order, today = isoDay()): Contact[] {
+  const byName = (a: Contact, b: Contact) => collator.compare(a.name, b.name)
+  if (order === 'nombre') return [...list].sort(byName)
+  return [...list].sort((a, b) => Number(a.paused) - Number(b.paused) || daysLeft(a, today) - daysLeft(b, today) || byName(a, b))
+}
+
 /** Sin tildes ni mayúsculas, para buscar. */
 export const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agoText, birthdayText, byBirthday, daysLeft, daysToBirthday, fold, initials, isBirthday, isDue, leftText, severity, waNumber, type Contact } from './logic'
+import { agoText, birthdayText, byBirthday, daysLeft, daysToBirthday, fold, initials, isBirthday, isDue, leftText, severity, sortContacts, waNumber, type Contact } from './logic'
 
 const c = (o: Partial<Contact>): Contact => ({
   id: '1', name: 'Ana', phones: [], interval_days: 30, last_talked_on: null, added_on: '2026-12-01', paused: false, skipped_on: null, birthday: null, birthday_omitted: false, ...o,
@@ -47,6 +47,18 @@ describe('waNumber', () => {
     ['+1 (415) 555-0100', '14155550100'],
     ['*611', null],
   ])('%s', (a, b) => expect(waNumber(a)).toBe(b))
+})
+
+it('ordena por nombre y por tiempo restante', () => {
+  const l = [
+    c({ name: 'Zoe', last_talked_on: '2026-11-01' }),
+    c({ name: 'élida' }),
+    c({ name: 'Ana', paused: true, last_talked_on: '2026-01-01' }),
+    c({ name: 'Eva' }),
+  ]
+  const names = (o: 'nombre' | 'tiempo') => sortContacts(l, o, '2026-12-05').map((x) => x.name)
+  expect(names('nombre')).toEqual(['Ana', 'élida', 'Eva', 'Zoe'])
+  expect(names('tiempo')).toEqual(['Zoe', 'élida', 'Eva', 'Ana'])
 })
 
 it('búsqueda e iniciales', () => {
